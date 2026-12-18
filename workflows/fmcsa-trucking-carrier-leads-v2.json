@@ -1,0 +1,211 @@
+{
+  "name": "FMCSA Trucking Carrier Leads & Insurance Signals to AI Outreach (Apify V2)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## FMCSA Trucking Carrier Intelligence (V2)\n1. Create a **Bearer Auth** credential in n8n with your Apify API token.\n2. Attach your preferred Chat Model (OpenAI, Gemini, Claude, or Ollama) to **Draft Carrier Outreach**.\n3. Connect **Format CRM Lead** to Google Sheets, HubSpot, Slack, or Gmail.\n\nActor: https://apify.com/johnmontilla/fmcsa-trucking-carrier-intelligence",
+        "height": 220,
+        "width": 440
+      },
+      "id": "note-fmcsa-1",
+      "name": "Setup Instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [220, 120]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "trigger-fmcsa-1",
+      "name": "Daily Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/johnmontilla~fmcsa-trucking-carrier-intelligence/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"mode\": \"new_carriers\",\n  \"state\": \"TX\",\n  \"daysBack\": 14,\n  \"enrichAuthorityAndInsurance\": true,\n  \"enrichInspections\": true,\n  \"maxItems\": 25,\n  \"monitorMode\": false\n}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "http-fmcsa-1",
+      "name": "Fetch FMCSA Carriers (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 400]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-fmcsa-1",
+              "leftValue": "={{ $json[\"leadScore\"] }}",
+              "rightValue": 60,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "filter-fmcsa-1",
+      "name": "Filter High-Score Fleets",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [720, 400]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write a concise, practical 3-sentence outreach message for a commercial trucking insurance / freight factoring advisor.\n\nCarrier: {{ $json[\"legalName\"] }}\nUSDOT: {{ $json[\"dotNumber\"] }}\nLocation: {{ $json[\"physicalCity\"] }}, {{ $json[\"physicalState\"] }}\nFleet Size (Power Units): {{ $json[\"powerUnits\"] }}\nBIPD Insurance On File ($k): {{ $json[\"bipdOnFileThousandsUsd\"] }}\nOOS Rate %: {{ $json[\"oosRatePct\"] }}\nRisk Tier: {{ $json[\"riskTier\"] }}\n\nReference their fleet profile naturally and offer a quick review. Return plain text only."
+      },
+      "id": "llm-fmcsa-1",
+      "name": "Draft Carrier Outreach",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [980, 400]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "set-fmcsa-1",
+              "name": "dotNumber",
+              "value": "={{ $('Filter High-Score Fleets').item.json[\"dotNumber\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-fmcsa-2",
+              "name": "legalName",
+              "value": "={{ $('Filter High-Score Fleets').item.json[\"legalName\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-fmcsa-3",
+              "name": "state",
+              "value": "={{ $('Filter High-Score Fleets').item.json[\"physicalState\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-fmcsa-4",
+              "name": "powerUnits",
+              "value": "={{ $('Filter High-Score Fleets').item.json[\"powerUnits\"] }}",
+              "type": "number"
+            },
+            {
+              "id": "set-fmcsa-5",
+              "name": "phone",
+              "value": "={{ $('Filter High-Score Fleets').item.json[\"phone\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-fmcsa-6",
+              "name": "email",
+              "value": "={{ $('Filter High-Score Fleets').item.json[\"email\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-fmcsa-7",
+              "name": "leadScore",
+              "value": "={{ $('Filter High-Score Fleets').item.json[\"leadScore\"] }}",
+              "type": "number"
+            },
+            {
+              "id": "set-fmcsa-8",
+              "name": "outreachDraft",
+              "value": "={{ $json[\"text\"] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-fmcsa-1",
+      "name": "Format CRM Lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1260, 400]
+    }
+  ],
+  "connections": {
+    "Daily Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch FMCSA Carriers (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch FMCSA Carriers (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Filter High-Score Fleets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter High-Score Fleets": {
+      "main": [
+        [
+          {
+            "node": "Draft Carrier Outreach",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft Carrier Outreach": {
+      "main": [
+        [
+          {
+            "node": "Format CRM Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    { "name": "apify" },
+    { "name": "fmcsa" },
+    { "name": "trucking-leads" }
+  ]
+}

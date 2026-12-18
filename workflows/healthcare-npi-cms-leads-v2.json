@@ -1,0 +1,212 @@
+{
+  "name": "US Healthcare NPI & CMS Medicare Provider Leads to AI Outreach (Apify V2)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## US Healthcare NPI & CMS Intelligence (V2)\n1. Create a **Bearer Auth** credential in n8n with your Apify API token.\n2. Attach your preferred Chat Model (OpenAI, Gemini, Claude, or Ollama) to **Draft Provider Outreach**.\n3. Connect **Format CRM Lead** to Google Sheets, HubSpot, Slack, or Gmail.\n\nActor: https://apify.com/johnmontilla/us-healthcare-npi-cms-intelligence",
+        "height": 220,
+        "width": 440
+      },
+      "id": "note-npi-1",
+      "name": "Setup Instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [220, 120]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [1],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "trigger-npi-1",
+      "name": "Weekly Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/johnmontilla~us-healthcare-npi-cms-intelligence/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"mode\": \"provider_search\",\n  \"entityType\": \"NPI-1\",\n  \"specialty\": \"Cardiovascular Disease\",\n  \"state\": \"TX\",\n  \"maxItems\": 25\n}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "http-npi-1",
+      "name": "Fetch Healthcare NPI Providers (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 400]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-npi-1",
+              "leftValue": "={{ $json[\"leadScore\"] }}",
+              "rightValue": 70,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "filter-npi-1",
+      "name": "Filter Qualified Providers",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [720, 400]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write a brief, professional 3-sentence B2B outreach note tailored to a healthcare practice administrator or physician.\n\nProvider / Contact: {{ $json[\"contactName\"] || $json[\"providerName\"] }} ({{ $json[\"credential\"] }})\nSpecialty: {{ $json[\"primarySpecialty\"] }}\nGroup Practice: {{ $json[\"groupPracticeName\"] }} ({{ $json[\"groupPracticeMembers\"] }} members)\nLocation: {{ $json[\"practiceCity\"] }}, {{ $json[\"practiceState\"] }}\nMedicare PECOS Enrolled: {{ $json[\"medicarePecosEnrolled\"] }}\nOrder & Referring Eligible: {{ $json[\"medicareOrderReferringEligible\"] }}\nMedicare Opt-Out: {{ $json[\"medicareOptOut\"] }}\n\nKeep it respectful, specific to their specialty and practice size, and free of hype. Return plain text only."
+      },
+      "id": "llm-npi-1",
+      "name": "Draft Provider Outreach",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [980, 400]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "set-npi-1",
+              "name": "npi",
+              "value": "={{ $('Filter Qualified Providers').item.json[\"npi\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-npi-2",
+              "name": "providerName",
+              "value": "={{ $('Filter Qualified Providers').item.json[\"providerName\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-npi-3",
+              "name": "contactName",
+              "value": "={{ $('Filter Qualified Providers').item.json[\"contactName\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-npi-4",
+              "name": "primarySpecialty",
+              "value": "={{ $('Filter Qualified Providers').item.json[\"primarySpecialty\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-npi-5",
+              "name": "practicePhone",
+              "value": "={{ $('Filter Qualified Providers').item.json[\"practicePhone\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-npi-6",
+              "name": "groupPracticeName",
+              "value": "={{ $('Filter Qualified Providers').item.json[\"groupPracticeName\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-npi-7",
+              "name": "leadScore",
+              "value": "={{ $('Filter Qualified Providers').item.json[\"leadScore\"] }}",
+              "type": "number"
+            },
+            {
+              "id": "set-npi-8",
+              "name": "outreachDraft",
+              "value": "={{ $json[\"text\"] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-npi-1",
+      "name": "Format CRM Lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1260, 400]
+    }
+  ],
+  "connections": {
+    "Weekly Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Healthcare NPI Providers (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Healthcare NPI Providers (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Filter Qualified Providers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Qualified Providers": {
+      "main": [
+        [
+          {
+            "node": "Draft Provider Outreach",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft Provider Outreach": {
+      "main": [
+        [
+          {
+            "node": "Format CRM Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    { "name": "apify" },
+    { "name": "healthcare-npi" },
+    { "name": "cms-medicare" }
+  ]
+}

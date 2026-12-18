@@ -1,0 +1,212 @@
+{
+  "name": "DOL Form 5500 ERISA 401(k) & Benefits Leads to AI Outreach (Apify V2)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## DOL Form 5500 ERISA Benefits Leads (V2)\n1. Create a **Bearer Auth** credential in n8n with your Apify API token.\n2. Attach your preferred Chat Model (OpenAI, Gemini, Claude, or Ollama) to **Draft Benefits Outreach**.\n3. Connect **Format CRM Lead** to Google Sheets, HubSpot, Slack, or Gmail.\n\nActor: https://apify.com/johnmontilla/dol-form-5500-erisa-intelligence",
+        "height": 220,
+        "width": 440
+      },
+      "id": "note-dol-1",
+      "name": "Setup Instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [220, 120]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [1],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "trigger-dol-1",
+      "name": "Weekly Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/johnmontilla~dol-form-5500-erisa-intelligence/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"formYear\": 2024,\n  \"state\": \"FL\",\n  \"planKind\": \"pension_401k\",\n  \"minParticipants\": 100,\n  \"enrichScheduleH\": true,\n  \"enrichScheduleA\": true,\n  \"maxItems\": 25,\n  \"monitorMode\": false\n}",
+        "options": {
+          "timeout": 240000
+        }
+      },
+      "id": "http-dol-1",
+      "name": "Fetch DOL Form 5500 Plans (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 400]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-dol-1",
+              "leftValue": "={{ $json[\"erisaLeadScore\"] }}",
+              "rightValue": 60,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "filter-dol-1",
+      "name": "Filter High-Value Plans",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [720, 400]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write a consultative 3-sentence B2B outreach email from an employee benefits / 401(k) fiduciary advisor.\n\nSponsor: {{ $json[\"sponsorName\"] }}\nPlan Name: {{ $json[\"planName\"] }}\nLocation: {{ $json[\"sponsorCity\"] }}, {{ $json[\"sponsorState\"] }}\nActive Participants: {{ $json[\"activeParticipants\"] }}\nTotal Assets (USD): {{ $json[\"totalAssetsEoyUsd\"] }}\nInsurance Premiums (USD): {{ $json[\"totalInsurancePremiumsUsd\"] }}\nBroker Commissions (USD): {{ $json[\"totalBrokerCommissionsUsd\"] }}\n\nHighlight benchmarking plan fees and compliance ahead of renewal. Return plain text only."
+      },
+      "id": "llm-dol-1",
+      "name": "Draft Benefits Outreach",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [980, 400]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "set-dol-1",
+              "name": "sponsorName",
+              "value": "={{ $('Filter High-Value Plans').item.json[\"sponsorName\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-dol-2",
+              "name": "sponsorEin",
+              "value": "={{ $('Filter High-Value Plans').item.json[\"sponsorEin\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-dol-3",
+              "name": "planName",
+              "value": "={{ $('Filter High-Value Plans').item.json[\"planName\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-dol-4",
+              "name": "activeParticipants",
+              "value": "={{ $('Filter High-Value Plans').item.json[\"activeParticipants\"] }}",
+              "type": "number"
+            },
+            {
+              "id": "set-dol-5",
+              "name": "totalAssetsEoyUsd",
+              "value": "={{ $('Filter High-Value Plans').item.json[\"totalAssetsEoyUsd\"] }}",
+              "type": "number"
+            },
+            {
+              "id": "set-dol-6",
+              "name": "sponsorPhone",
+              "value": "={{ $('Filter High-Value Plans').item.json[\"sponsorPhone\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-dol-7",
+              "name": "erisaLeadScore",
+              "value": "={{ $('Filter High-Value Plans').item.json[\"erisaLeadScore\"] }}",
+              "type": "number"
+            },
+            {
+              "id": "set-dol-8",
+              "name": "outreachDraft",
+              "value": "={{ $json[\"text\"] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-dol-1",
+      "name": "Format CRM Lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1260, 400]
+    }
+  ],
+  "connections": {
+    "Weekly Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch DOL Form 5500 Plans (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch DOL Form 5500 Plans (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Filter High-Value Plans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter High-Value Plans": {
+      "main": [
+        [
+          {
+            "node": "Draft Benefits Outreach",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft Benefits Outreach": {
+      "main": [
+        [
+          {
+            "node": "Format CRM Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    { "name": "apify" },
+    { "name": "dol-form-5500" },
+    { "name": "erisa-leads" }
+  ]
+}

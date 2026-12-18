@@ -1,0 +1,199 @@
+{
+  "name": "SEC Form D Startup Funding Leads to AI Outreach (Apify V2)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## SEC Form D Startup Funding Leads (V2)\n1. Create a **Bearer Auth** credential in n8n with your Apify API token.\n2. Attach your preferred Chat Model (OpenAI, Gemini, Claude, or Ollama) to **Draft Outreach Email**.\n3. Connect **Format CRM Lead** to Google Sheets, HubSpot, Slack, or Gmail.\n\nActor: https://apify.com/johnmontilla/sec-startup-funding-insider-scraper",
+        "height": 220,
+        "width": 440
+      },
+      "id": "note-sec-1",
+      "name": "Setup Instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [220, 120]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "trigger-sec-1",
+      "name": "Daily Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/johnmontilla~sec-startup-funding-insider-scraper/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"filingMode\": \"form_d\",\n  \"daysBack\": 7,\n  \"excludePooledFunds\": true,\n  \"maxItems\": 25,\n  \"monitorMode\": false\n}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "http-sec-1",
+      "name": "Fetch SEC Form D Filings (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 400]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-sec-1",
+              "leftValue": "={{ $json[\"companyName\"] }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "filter-sec-1",
+      "name": "Filter Valid Filings",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [720, 400]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write a concise, personalized 3-sentence B2B outreach email congratulating the company on their recent SEC Form D filing.\n\nCompany: {{ $json[\"companyName\"] }}\nForm Type: {{ $json[\"formType\"] }}\nFiled Date: {{ $json[\"filedDate\"] }}\nLocation: {{ $json[\"location\"] }}, {{ $json[\"state\"] }}\nEDGAR Document: {{ $json[\"documentUrl\"] }}\n\nKeep the tone consultative and direct. Return plain text only."
+      },
+      "id": "llm-sec-1",
+      "name": "Draft Outreach Email",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [980, 400]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "set-sec-1",
+              "name": "companyName",
+              "value": "={{ $('Filter Valid Filings').item.json[\"companyName\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-sec-2",
+              "name": "formType",
+              "value": "={{ $('Filter Valid Filings').item.json[\"formType\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-sec-3",
+              "name": "filedDate",
+              "value": "={{ $('Filter Valid Filings').item.json[\"filedDate\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-sec-4",
+              "name": "state",
+              "value": "={{ $('Filter Valid Filings').item.json[\"state\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-sec-5",
+              "name": "documentUrl",
+              "value": "={{ $('Filter Valid Filings').item.json[\"documentUrl\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-sec-6",
+              "name": "outreachDraft",
+              "value": "={{ $json[\"text\"] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-sec-1",
+      "name": "Format CRM Lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1260, 400]
+    }
+  ],
+  "connections": {
+    "Daily Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch SEC Form D Filings (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch SEC Form D Filings (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Filter Valid Filings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Valid Filings": {
+      "main": [
+        [
+          {
+            "node": "Draft Outreach Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft Outreach Email": {
+      "main": [
+        [
+          {
+            "node": "Format CRM Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    { "name": "apify" },
+    { "name": "sec-edgar" },
+    { "name": "b2b-leads" }
+  ]
+}
